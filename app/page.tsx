@@ -10,7 +10,7 @@ export default function Page() {
     <div className="gradient-border">
       <img 
         className="img_center" 
-        src="/images/jaden_presenting.jpg" 
+        src="/images/jaden_presenting.jpg" width={2048} height={1536} decoding="async" 
         alt="Jaden Al-Aidroos presenting his ytterbium MOT poster" 
       />
     </div>

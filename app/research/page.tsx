@@ -81,14 +81,14 @@ export default function ResearchPage() {
           <div className="project-gradient-border" style={{ flex: 1.286 }}>
             <img
               className="img_center"
-              src="/images/yb_spectroscopy.png"
+              src="/images/yb_spectroscopy.png" width={1350} height={1050} loading="lazy" decoding="async"
               alt="Spectroscopy of the ytterbium atom beam showing the different isotope lines"
             />
           </div>
           <div className="project-gradient-border" style={{ flex: 1.031 }}>
             <img
               className="img_center"
-              src="/images/yb_fluorescence.jpg"
+              src="/images/yb_fluorescence.jpg" width={1200} height={1164} loading="lazy" decoding="async"
               alt="Violet fluorescence from ytterbium atoms seen through a vacuum chamber viewport"
             />
           </div>
@@ -106,7 +106,7 @@ export default function ResearchPage() {
           <div className="project-gradient-border">
             <img
               className="img_center"
-              src="/images/doppler_validation.png"
+              src="/images/doppler_validation.png" width={1260} height={700} loading="lazy" decoding="async"
               alt="Simulated Doppler shift and broadening across the atom beam compared to measured spectroscopy"
             />
           </div>
@@ -121,7 +121,7 @@ export default function ResearchPage() {
           <div className="project-gradient-border">
             <img
               className="img_center"
-              src="/images/mot_capture_map.png"
+              src="/images/mot_capture_map.png" width={2025} height={1650} loading="lazy" decoding="async"
               alt="Simulated atom-beam cross-section and MOT capture map at the trap"
             />
           </div>
@@ -166,7 +166,7 @@ export default function ResearchPage() {
           <div className="project-gradient-border">
             <img
               className="img_center"
-              src="/images/oot_effective_field.png"
+              src="/images/oot_effective_field.png" width={2850} height={870} loading="lazy" decoding="async"
               alt="Effective magnetic field of the OOT shift beams"
             />
           </div>
@@ -180,7 +180,7 @@ export default function ResearchPage() {
           <div className="project-gradient-border">
             <img
               className="img_center"
-              src="/images/oot_design_scan.png"
+              src="/images/oot_design_scan.png" width={2250} height={1725} loading="lazy" decoding="async"
               alt="OOT shift-beam design scan over power and waist"
             />
           </div>
@@ -224,7 +224,7 @@ export default function ResearchPage() {
           <div className="project-gradient-border">
             <img
               className="img_center"
-              src="/images/nv_pcb.png"
+              src="/images/nv_pcb.png" width={1686} height={1200} loading="lazy" decoding="async"
               alt="NV magnetometer PCB design"
             />
           </div>

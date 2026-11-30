@@ -2,10 +2,6 @@
 
 import { useEffect, useRef } from "react";
 
-const BUCKETS = 48;
-const STYLES = Array.from({ length: BUCKETS }, (_, i) => `rgba(117, 250, 246, ${(i / (BUCKETS - 1)).toFixed(3)})`);
-const bucket = (a: number) => Math.round(Math.min(1, Math.max(0, a)) * (BUCKETS - 1));
-
 const RING = Array.from({ length: 180 }, (_, i) => {
   const a = 2 * i;
   return { a, w: (6 * Math.min(Math.abs(a - 240) % 360, Math.abs(-a - 240) % 360)) / 360 };
@@ -20,10 +16,11 @@ export default function CubeBackground() {
     const DPR = Math.min(window.devicePixelRatio || 1, 2);
     const start = performance.now();
     const mouse = { x: 100, y: 100 };
+    const TAU = Math.PI * 2;
 
     let W = 0, H = 0, lensX = 100, lensY = 100, centerY = 100, scrollY = 0, raf = 0;
 
-    const N = 25;
+    const N = 18;
     const P = new Float32Array(N * N * 18);
     {
       const lin = (i: number) => -1 + (2 * i) / (N - 1);
@@ -48,6 +45,14 @@ export default function CubeBackground() {
       centerY = H / 2;
     }
 
+    function dot(x: number, y: number, r: number, a: number) {
+      if (!(a > 0)) return;
+      ctx.globalAlpha = a < 1 ? a : 1;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, TAU);
+      ctx.fill();
+    }
+
     function draw(time: number) {
       const lensD = Math.max(0, (mouse.y / centerY) * 2);
       const R = Math.min(100, 1 / lensD) * 180;
@@ -57,8 +62,10 @@ export default function CubeBackground() {
         : Math.max(-(((lensX - mouse.x) / lensX) ** 0.75), -1) * 2000;
       const invF = 1 / F;
 
+      ctx.globalAlpha = 1;
       ctx.fillStyle = "black";
       ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "rgb(117, 250, 246)";
 
       const t = (time - start) * 0.00015;
       const cx = Math.cos(t), sx = Math.sin(t), cy = Math.cos(t * 0.7), sy = Math.sin(t * 0.7);
@@ -66,14 +73,6 @@ export default function CubeBackground() {
 
       lensY = centerY - scrollY * 0.7;
       const alphaMult = Math.max(0.5, 1 - scrollY / H / 1.2);
-
-      const paths: (Path2D | null)[] = new Array(BUCKETS).fill(null);
-      const add = (x: number, y: number, r: number, a: number) => {
-        const b = bucket(a);
-        const p = paths[b] || (paths[b] = new Path2D());
-        p.moveTo(x + r, y);
-        p.arc(x, y, r, 0, Math.PI * 2);
-      };
 
       let maxD = 0;
       for (let i = 0; i < P.length; i += 3) {
@@ -91,7 +90,7 @@ export default function CubeBackground() {
 
         if (ex * ex + ey * ey >= R2) {
           const n = 800 / Z;
-          add(oX, oY, 2.8 * n, 0.8 * n * alphaMult);
+          dot(oX, oY, 2.8 * n, 0.8 * n * alphaMult);
         }
 
         const img = 1 / (invF - 1 / Z);
@@ -102,15 +101,12 @@ export default function CubeBackground() {
           const n = Math.abs(img / 1600);
           const r = 2.8 * n;
           if (nd <= R - r) {
-            add(nx + lensX, ny + lensY, r, 0.8 * (n * alphaMult) ** 0.9);
+            dot(nx + lensX, ny + lensY, r, 0.8 * (n * alphaMult) ** 0.9);
             if (nd > maxD) maxD = nd;
           }
         }
       }
-      for (let b = 1; b < BUCKETS; b++) {
-        const p = paths[b];
-        if (p) { ctx.fillStyle = STYLES[b]; ctx.fill(p); }
-      }
+      ctx.globalAlpha = 1;
 
       ctx.beginPath();
       ctx.arc(lensX, lensY, R, 0, Math.PI * 2.1);
@@ -134,7 +130,6 @@ export default function CubeBackground() {
       ctx.textAlign = "center";
       ctx.fillText("Focal length: " + Math.round(F) / 100, hw, 0.2 * H - scrollY);
       ctx.fillText("Camera distance: " + Math.round(lensD * 100) / 100, hw, 0.2 * H + 20 - scrollY);
-      ctx.globalAlpha = 1;
 
       raf = requestAnimationFrame(draw);
     }

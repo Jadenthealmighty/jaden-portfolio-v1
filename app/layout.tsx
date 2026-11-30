@@ -6,6 +6,7 @@ import { Navbar } from './components/nav'
 import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 import Footer from './components/footer'
+import PauseOffscreen from './components/PauseOffscreen'
 import { baseUrl } from './sitemap'
 
 
@@ -59,6 +60,7 @@ export default function RootLayout({
           <Navbar />
           {children}
           <Footer />
+          <PauseOffscreen />
           <Analytics />
           <SpeedInsights />
         </main>

@@ -73,7 +73,7 @@ export default function ProjectsPage() {
         <div className="project-gradient-border">
           <img
             className="img_center"
-            src="/images/gary_simhub.png"
+            src="/images/gary_simhub.png" width={3014} height={1524} loading="lazy" decoding="async"
             alt="Simhub dashboard showing Gary's simulation queue and results"
           />
         </div>
@@ -118,7 +118,7 @@ export default function ProjectsPage() {
     <div className="project-gradient-border">
       <img 
         className="img_center" 
-        src="/images/UVFluorescence.jpg"
+        src="/images/UVFluorescence.jpg" width={1600} height={2133} loading="lazy" decoding="async"
         alt="UV Fluorescence Spectroscopy"
       />
     </div>
@@ -160,7 +160,7 @@ export default function ProjectsPage() {
     <div className="project-gradient-border">
       <img 
         className="img_center" 
-        src="/images/climate_sim.gif" 
+        src="/images/climate_sim.gif" width={854} height={480} loading="lazy" decoding="async" 
         alt="jaden-climate-gif" 
       />
     </div>
@@ -178,7 +178,7 @@ export default function ProjectsPage() {
         <div className="project-gradient-border">
           <img 
             className="img_center" 
-            src="/images/pressure_dif_graph.png" 
+            src="/images/pressure_dif_graph.png" width={964} height={426} loading="lazy" decoding="async" 
             alt="jaden-climate-graph" 
           />
         </div>
@@ -211,7 +211,7 @@ export default function ProjectsPage() {
     <div className="project-gradient-border">
       <img 
         className="img_center" 
-        src="/images/Fourier_analysis.png" 
+        src="/images/Fourier_analysis.png" width={611} height={500} loading="lazy" decoding="async" 
         alt="Volatility Window" 
       />
     </div>
@@ -240,7 +240,7 @@ export default function ProjectsPage() {
     <div className="project-gradient-border">
       <img 
         className="img_center" 
-        src="/images/grovers.png" 
+        src="/images/grovers.png" width={720} height={404} loading="lazy" decoding="async" 
         alt="Grovers" 
       />
     </div>
@@ -266,7 +266,7 @@ export default function ProjectsPage() {
     <div className="project-gradient-border">
       <img 
         className="img_center" 
-        src="/images/3BodyML.png" 
+        src="/images/3BodyML.png" width={499} height={537} loading="lazy" decoding="async" 
         alt="3Body Machine Learning" 
       />
     </div>
@@ -292,7 +292,7 @@ export default function ProjectsPage() {
     <div className="project-gradient-border">
       <img 
         className="img_center" 
-        src="/images/cloud_chamber.jpg"
+        src="/images/cloud_chamber.jpg" width={1600} height={1474} loading="lazy" decoding="async"
         alt="Cloud chamber" 
       />
     </div>

@@ -2,209 +2,159 @@
 
 import { useEffect, useRef } from "react";
 
-type Vec3 = {
-  x: number;
-  y: number;
-  z: number;
-};
-  
-  export default function CubeBackground() {
+const BUCKETS = 48;
+const STYLES = Array.from({ length: BUCKETS }, (_, i) => `rgba(117, 250, 246, ${(i / (BUCKETS - 1)).toFixed(3)})`);
+const bucket = (a: number) => Math.round(Math.min(1, Math.max(0, a)) * (BUCKETS - 1));
+
+const RING = Array.from({ length: 180 }, (_, i) => {
+  const a = 2 * i;
+  return { a, w: (6 * Math.min(Math.abs(a - 240) % 360, Math.abs(-a - 240) % 360)) / 360 };
+});
+
+export default function CubeBackground() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const mouse = useRef({ x: 100, y: 100 });
-
-  const startTime = useRef(performance.now());
-
-  const points = useRef<Vec3[]>([]);
 
   useEffect(() => {
     const canvas = canvasRef.current!;
-    const ctx = canvas.getContext("2d")!;
-    const DPR = window.devicePixelRatio || 1;
-    let lensX = 100;
-    let lensY = 100;
-    let centerY = 100;
-    let lensF = 100;
-    let scrollY = 0;
+    const ctx = canvas.getContext("2d", { alpha: false })!;
+    const DPR = Math.min(window.devicePixelRatio || 1, 2);
+    const start = performance.now();
+    const mouse = { x: 100, y: 100 };
+
+    let W = 0, H = 0, lensX = 100, lensY = 100, centerY = 100, scrollY = 0, raf = 0;
+
+    const N = 25;
+    const P = new Float32Array(N * N * 18);
+    {
+      const lin = (i: number) => -1 + (2 * i) / (N - 1);
+      let k = 0;
+      const push = (x: number, y: number, z: number) => { P[k++] = x; P[k++] = y; P[k++] = z; };
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const a = lin(i), b = lin(j);
+        push(a, b, -1); push(a, b, 1); push(a, -1, b); push(a, 1, b); push(-1, a, b); push(1, a, b);
+      }
+    }
+
     function resize() {
-      canvas.width = window.innerWidth * DPR;
-      canvas.height = window.innerHeight * DPR;
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = W * DPR;
+      canvas.height = H * DPR;
       canvas.style.width = "100%";
       canvas.style.height = "100%";
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      lensX = canvas.clientWidth/ 2;
-      lensY = canvas.clientHeight / 3;
-      centerY = canvas.clientHeight / 2;
-    }
-    
-
-
-    function generateCubePoints() {
-      const pts: Vec3[] = [];
-      const N = 25; // per edge
-      const s = 1;
-
-      const lin = (i: number) => -s + (2 * s * i) / (N - 1);
-
-      for (let i = 0; i < N; i++) {
-        for (let j = 0; j < N; j++) {
-          const a = lin(i);
-          const b = lin(j);
-
-          pts.push({ x: a, y: b, z: -s });
-          pts.push({ x: a, y: b, z: s });
-          pts.push({ x: a, y: -s, z: b });
-          pts.push({ x: a, y: s, z: b });
-          pts.push({ x: -s, y: a, z: b });
-          pts.push({ x: s, y: a, z: b });
-        }
-      }
-
-      points.current = pts;
-    }
-
-    function project(p: Vec3, lensD: number) {
-      const d = 4;
-      const scale = 400;
-      return {
-        x: (p.x / (p.z + d + lensD)) * scale + window.innerWidth * 0.5,
-        y: (p.y / (p.z + d + lensD)) * scale + window.innerHeight * 0.5,
-      };
+      lensX = W / 2;
+      lensY = H / 3;
+      centerY = H / 2;
     }
 
     function draw(time: number) {
-      const lensD = Math.max(0, mouse.current.y / centerY * 2);
-      const tempR = Math.min(100, 1/lensD) * 180;
+      const lensD = Math.max(0, (mouse.y / centerY) * 2);
+      const R = Math.min(100, 1 / lensD) * 180;
+      const R2 = R * R;
+      const F = mouse.x > lensX
+        ? Math.min(((mouse.x - lensX) / lensX) ** 0.75, 1) * 600
+        : Math.max(-(((lensX - mouse.x) / lensX) ** 0.75), -1) * 2000;
+      const invF = 1 / F;
 
-
-      if (mouse.current.x > lensX) {
-        lensF = Math.min(((mouse.current.x - lensX) /(lensX)) ** 0.75, 1) * 600;
-      } else {
-        lensF = Math.max(-((-(mouse.current.x - lensX)/(lensX))**0.75), -1) * 2000;
-      }
-      const tempF = lensF;
-      
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = "black";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, W, H);
 
-      const t = (time - startTime.current) * 0.00015;
-      const cx = Math.cos(t);
-      const sx = Math.sin(t);
-      const cy = Math.cos(t * 0.7);
-      const sy = Math.sin(t * 0.7);
-
-      let maxD = 0;
+      const t = (time - start) * 0.00015;
+      const cx = Math.cos(t), sx = Math.sin(t), cy = Math.cos(t * 0.7), sy = Math.sin(t * 0.7);
+      const hw = W * 0.5, hh = H * 0.5 - scrollY * 0.25, dd = 4 + lensD;
 
       lensY = centerY - scrollY * 0.7;
-      const alphaMult = Math.max(0.5, 1 - scrollY / canvas.clientHeight / 1.2)
+      const alphaMult = Math.max(0.5, 1 - scrollY / H / 1.2);
 
-      for (const p of points.current) {
-        let x = cy * p.x + sy * p.z;
-        let z = -sy * p.x + cy * p.z; 
+      const paths: (Path2D | null)[] = new Array(BUCKETS).fill(null);
+      const add = (x: number, y: number, r: number, a: number) => {
+        const b = bucket(a);
+        const p = paths[b] || (paths[b] = new Path2D());
+        p.moveTo(x + r, y);
+        p.arc(x, y, r, 0, Math.PI * 2);
+      };
 
-        let y = cx * p.y - sx * z;
-        z = sx * p.y + cx * z;
-        
-        
-        let proj = project({ x, y, z }, lensD);
+      let maxD = 0;
+      for (let i = 0; i < P.length; i += 3) {
+        const px = P[i], py = P[i + 1], pz = P[i + 2];
+        const x = cy * px + sy * pz;
+        let z = -sy * px + cy * pz;
+        const y = cx * py - sx * z;
+        z = sx * py + cx * z;
 
-        const oX = proj.x;
-        const oY = proj.y - scrollY * 0.25;
-        
-        z = (z + 4) * 400;
-        const oZ = z;
-        const dFromCent = Math.sqrt((oX - lensX) ** 2 +  (oY - lensY) ** 2);
-        if (dFromCent >= tempR){
-            ctx.beginPath();
-            const normZ = 800 / oZ;
-            const alpha = 0.8 * normZ * alphaMult
-            ctx.arc(oX, oY, 2.8 * normZ, 0, Math.PI * 2);
-            
-            ctx.fillStyle = `rgba(117, 250, 246,${alpha})`;
-            ctx.fill();
+        const k = 400 / (z + dd);
+        const oX = x * k + hw;
+        const oY = y * k + hh;
+        const Z = (z + 4) * 400;
+        const ex = oX - lensX, ey = oY - lensY;
+
+        if (ex * ex + ey * ey >= R2) {
+          const n = 800 / Z;
+          add(oX, oY, 2.8 * n, 0.8 * n * alphaMult);
         }
 
-        const imgDist = 1 / (1 / tempF - 1 / z);
-        let newX = - imgDist * (oX - lensX) / z + lensX;
-        let newY = - imgDist * (oY - lensY) / z + lensY;
-        const newD = Math.sqrt((newX - lensX) ** 2 +  (newY - lensY) ** 2);
-        if (newD < tempR){
-            const normZ = Math.abs(imgDist / 1600);
-            const alpha = 0.8 * (normZ * alphaMult) ** 0.9;
-            const radius = 2.8 * normZ;
-            if (newD <= tempR - radius){
-                ctx.beginPath();
-                ctx.arc(newX, newY, radius, 0, Math.PI * 2);
-                ctx.fillStyle = `rgba(117, 250, 246, ${alpha})`;
-                maxD = Math.max(maxD, newD)
-                ctx.fill();
-        }
+        const img = 1 / (invF - 1 / Z);
+        const m = -img / Z;
+        const nx = m * ex, ny = m * ey;
+        const nd = Math.sqrt(nx * nx + ny * ny);
+        if (nd < R) {
+          const n = Math.abs(img / 1600);
+          const r = 2.8 * n;
+          if (nd <= R - r) {
+            add(nx + lensX, ny + lensY, r, 0.8 * (n * alphaMult) ** 0.9);
+            if (nd > maxD) maxD = nd;
+          }
         }
       }
-
+      for (let b = 1; b < BUCKETS; b++) {
+        const p = paths[b];
+        if (p) { ctx.fillStyle = STYLES[b]; ctx.fill(p); }
+      }
 
       ctx.beginPath();
-      ctx.arc(lensX, lensY, tempR, 0, Math.PI * 2.1);
+      ctx.arc(lensX, lensY, R, 0, Math.PI * 2.1);
       ctx.lineWidth = 2;
-      ctx.strokeStyle = 'rgba(117, 250, 246, 0.7)';
+      ctx.strokeStyle = "rgba(117, 250, 246, 0.7)";
       ctx.stroke();
 
-      const brightness = 80 * (maxD/tempR)**2 * alphaMult;
-      const piRatio = Math.PI /180;
-      for (let i = 0; i < 180; i++) {
-        const newI = 2 * i;
+      const light = `100%, ${80 * (maxD / R) ** 2 * alphaMult}%)`;
+      const rad = Math.PI / 180;
+      for (const s of RING) {
         ctx.beginPath();
-        const hue = newI;
-        ctx.strokeStyle = `hsl(${hue}, 100%, ${brightness}%)`; 
-        ctx.lineWidth = 6 * Math.min(Math.abs(newI - 240) % 360, Math.abs(-newI - 240) % 360) / 360;
-        ctx.arc(lensX, lensY, tempR, (newI - 2.1) * piRatio, newI * piRatio);
+        ctx.strokeStyle = `hsl(${s.a}, ${light}`;
+        ctx.lineWidth = s.w;
+        ctx.arc(lensX, lensY, R, (s.a - 2.1) * rad, s.a * rad);
         ctx.stroke();
-    }
-      
+      }
+
       ctx.globalAlpha = 0.7;
-      
-      let focString = "Focal length: " + (Math.round(tempF) / 100);
       ctx.font = "14px Arial";
       ctx.fillStyle = "white";
       ctx.textAlign = "center";
-      ctx.fillText(focString, 0.5 * canvas.clientWidth, 0.2 * canvas.clientHeight - scrollY);
-      let rString = "Camera distance: " + (Math.round(lensD * 100) / 100);
-      ctx.font = "14px Arial";
-      ctx.fillStyle = "white";
-      ctx.textAlign = "center";
-      ctx.fillText(rString, 0.5 * canvas.clientWidth, 0.2* canvas.clientHeight + 20 - scrollY);
+      ctx.fillText("Focal length: " + Math.round(F) / 100, hw, 0.2 * H - scrollY);
+      ctx.fillText("Camera distance: " + Math.round(lensD * 100) / 100, hw, 0.2 * H + 20 - scrollY);
       ctx.globalAlpha = 1;
 
-
-      requestAnimationFrame(draw);
+      raf = requestAnimationFrame(draw);
     }
+
+    const onMove = (e: MouseEvent) => { mouse.x = e.clientX; mouse.y = e.clientY; };
+    const onScroll = () => { scrollY = window.scrollY; };
 
     resize();
-    generateCubePoints();
-    requestAnimationFrame(draw);
-
     window.addEventListener("resize", resize);
-    window.addEventListener("mousemove", (e) => {
-        mouse.current.x = e.clientX;
-        mouse.current.y = e.clientY;
-      });
-    window.addEventListener("scroll", () => {
-        scrollY = window.scrollY;
-    });
+    window.addEventListener("mousemove", onMove, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    raf = requestAnimationFrame(draw);
+
     return () => {
+      cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
-      window.removeEventListener("mousemove", (e) => {
-        mouse.current.x = e.clientX;
-        mouse.current.y = e.clientY;
-      });
-      window.removeEventListener("scroll", () => {
-        scrollY = window.scrollY;
-    });
-      
-    }
-  });
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
 
   return <canvas ref={canvasRef} className="fixed inset-0 -z-10" />;
 }

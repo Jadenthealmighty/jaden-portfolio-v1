@@ -2,448 +2,230 @@
 
 import { useEffect, useRef } from "react";
 
+const clampAbs = (x: number, l: number) => (x > l ? l : x < -l ? -l : x);
 
+class PredictionPoint {
+  params: number[];
+  labels: string[];
+  mag: number;
+  weight = 1;
+  result = 0;
+  resultSet = false;
+  lastProj = 0.01;
+  lastProjIndex = 0;
 
-class PredictionPointX {
-    pos_x: number;
-    v_x: number;
-    a_x: number;
-    vx_cov: number;
-    ax_cov: number;
+  constructor(pos: number, v: number, a: number, vCov: number, aCov: number) {
+    const k = 1000 / 800;
+    this.params = [
+      pos / 1000,
+      clampAbs((v * k) / 400, 10),
+      Math.min((vCov * k) / 500, 10),
+      clampAbs((a * k) / 80000, 10),
+      Math.min((aCov * k) / 40000, 10),
+    ];
+    this.labels = this.params.map((p) => p.toFixed(2));
+    this.mag = Math.hypot(...this.params);
+  }
 
-    normed_params: Array<number>;
-    vec_mag: number;
+  setResult(r: number) {
+    this.result = r;
+    this.resultSet = true;
+  }
 
-    weight: number;
-    result: number;
-    result_set: boolean;
-    most_recent_proj: number;
-    most_recent_proj_index: number;
-    windWidth = 1000;
+  project(o: PredictionPoint) {
+    if (this.mag < 0.01) return 0.01;
+    const a = this.params, b = o.params;
+    return (this.weight * (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] + a[4] * b[4])) / this.mag;
+  }
 
-    constructor(pos_x: number, v_x: number, a_x: number, vx_cov: number, ax_cov: number) {
-        this.pos_x = pos_x;
-        this.v_x = v_x;
-        this.a_x = a_x;
-        this.vx_cov = vx_cov;
-        this.ax_cov = ax_cov;
-        this.normed_params = this.get_normed_params();
-        this.vec_mag = this.get_mag();
-        this.weight = 1;
-        this.result = 0;
-        this.result_set = false;
-        this.most_recent_proj = 0.01;
+  bestMatch(others: PredictionPoint[]) {
+    let best = 0, idx = 0;
+    for (let i = 0; i < others.length; i++) {
+      const o = others[i];
+      if (o.resultSet && o !== this) {
+        const p = this.project(o);
+        if (p > best) { best = p; idx = i; }
+      }
     }
+    this.lastProj = best;
+    this.lastProjIndex = idx;
+    return others[idx];
+  }
 
-    set_result(result: number) {
-        this.result = result;
-        this.result_set = true;
-    }
-
-
-    get_normed_params(): Array<number> {
-        const k = this.windWidth / 800;
-        return [this.pos_x / this.windWidth, abs_min(this.v_x * k / 400, 10), min(this.vx_cov * k /500, 10),
-        abs_min(this.a_x * k / 80000, 10), min(this.ax_cov * k /40000, 10)];
-    }
-
-    get_mag(): number {
-        const tup = this.normed_params;
-        return Math.sqrt(tup[0] ** 2 + tup[1] ** 2 + tup[2] ** 2 + tup[3] ** 2 + tup[4] ** 2);
-    }
-
-    project_onto_this(other: PredictionPointX): number{
-        const a = this.normed_params;
-        const b = other.normed_params;
-        if (this.vec_mag < 0.01){
-            return 0.01;
-        }
-        return this.weight * (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] + a[4] * b[4]) / this.vec_mag;
-    }
-    
-    return_best_match(others: Array<PredictionPointX>): PredictionPointX {
-        let highest = 0;
-        let result = 0;
-        for (let i = 0; i < others.length; i++){
-            let other = others[i];
-            if (other.result_set && other != this){
-                let proj = this.project_onto_this(other);
-                if (proj > highest){
-                    highest = proj;
-                    result = i;
-                }
-            }
-        }
-        let best_match = others[result];
-        this.most_recent_proj = highest;
-        this.most_recent_proj_index = result;
-        return best_match;
-    }
-
-    update_weight(diff: number): number {
-        const next = this.weight * (min((5/(diff +0.1)**0.5), 10));
-        this.weight = next;
-        return next;
-    }
+  updateWeight(diff: number) {
+    return (this.weight *= Math.min(5 / (diff + 0.1) ** 0.5, 10));
+  }
 }
 
-class DataPoint {
-    x: number;
-    y: number;
-    vx: number;
-    vy: number;
-    ax: number;
-    ay: number;
-    ax_cov: number;
-    vx_cov: number;
-    ay_cov: number;
-    vy_cov: number;
-    constructor(x: number, y: number, vx: number, vy: number, ax: number, ay: number, ax_cov: number, vx_cov: number, ay_cov: number, vy_cov: number) {
-        this.x = x;
-        this.y = y;
-        this.vx = vx;
-        this.vy = vy;
-        this.ax = ax;
-        this.ay = ay;
-        this.ax_cov = ax_cov;
-        this.vx_cov = vx_cov;
-        this.ay_cov = ay_cov;
-        this.vy_cov = vy_cov;
-    }
+type Sample = { x: number; y: number; vx: number; vy: number; ax: number; ay: number; vxCov: number; vyCov: number; axCov: number; ayCov: number };
+
+function std(l: number[]) {
+  let m = 0;
+  for (const v of l) m += v;
+  m /= l.length;
+  let s = 0;
+  for (const v of l) s += (v - m) ** 2;
+  return Math.sqrt(s / l.length);
 }
-
-function abs_min(x: number, limit: number): number {
-    if ( -limit < x && x < limit) {
-        return x;
-    } else if (x < 0){
-        return -limit;
-    } else {
-        return limit;
-    }
-}
-function min(x: number, y: number): number {
-    if (x < y) {
-        return x;
-    } else {
-        return y;
-    }
-}
-function get_mean(x_list: Array<number>): number {
-    let sum = 0;
-    for (let i = 0; i < x_list.length; i++){
-        sum += x_list[i];
-    }
-    return sum /x_list.length ;
-}
-
-function get_std(x_list: Array<number>): number {
-    let mean = get_mean(x_list);
-    let sum = 0;
-    for (let i = 0; i < x_list.length; i++){
-        sum += (x_list[i] - mean) ** 2;
-    }
-    return Math.sqrt(sum /x_list.length);
-}
-
-
-
-function create_point(x_list: Array<number>, y_list: Array<number>, vx_list: Array<number>, vy_list: Array<number>, ax_list: Array<number>, ay_list: Array<number>): DataPoint {
-    const len = x_list.length;
-    const vy_cov = get_std(vy_list);
-    const vx_cov = get_std(vx_list);
-    const ay_cov = get_std(ay_list);
-    const ax_cov = get_std(ax_list);
-    return new DataPoint(x_list[len-1], y_list[len-1], vx_list[len-1], vy_list[len-1], ax_list[len-1], ay_list[len-1], ax_cov, vx_cov, ay_cov, vy_cov);
-}
-
-function update_lists(x: number, y: number, x_list: Array<number>, y_list: Array<number>, vx_list: Array<number>, vy_list: Array<number>, ax_list: Array<number>, ay_list: Array<number>){
-    x_list.push(x);
-    y_list.push(y);
-    if (x_list.length < 4){
-        vx_list.push(0);
-        vy_list.push(0);
-        ax_list.push(0);
-        ay_list.push(0);
-    } else {
-        const len = x_list.length;
-        const vx = (x_list[len -1] - x_list[len-2]) / 0.03;
-        const vy = (y_list[len-1] - y_list[len-2]) / 0.03;
-        const ax = (vx_list[len-2] - vx_list[len-3]) / 0.03;
-        const ay = (vy_list[len-2] - vy_list[len-3]) / 0.03;
-        vx_list.push(vx);
-        vy_list.push(vy);
-        ax_list.push(ax);
-        ay_list.push(ay);
-    }
-    if (x_list.length > 10){
-        x_list.shift();
-        y_list.shift();
-        vx_list.shift();
-        vy_list.shift();
-        ax_list.shift();
-        ay_list.shift();
-    }
-}
-
-
-
-
 
 export default function MLBackground() {
-    let running = true;
-
-
-    const canvasRef = useRef<HTMLCanvasElement | null>(null);
-    const mouse = useRef({ x: 10, y: 10 });
-
-    let x_list: Array<number> = [];
-    let y_list: Array<number> = [];
-    let vx_list: Array<number> = [];
-    let vy_list: Array<number> = [];
-    let ax_list: Array<number> = [];
-    let ay_list: Array<number> = [];
-    let pointsQueue: Array<DataPoint> = [];
-
-    let predictionQueueX: Array<PredictionPointX> = [];
-    let predictionQueueY: Array<PredictionPointX> = [];
-
-    let windWidth = 1000;
-    let global_alpha = 1;
-
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current!;
-    const ctx = canvas.getContext("2d")!;
-    const DPR = window.devicePixelRatio || 1;
+    const ctx = canvas.getContext("2d", { alpha: false })!;
+    const DPR = Math.min(window.devicePixelRatio || 1, 2);
+    const mouse = { x: 10, y: 10 };
 
-    const fontFamily = "monospace";
-    let head_start = 0;
-    let scrollY = 0;
+    const xs: number[] = [], ys: number[] = [], vxs: number[] = [], vys: number[] = [], axs: number[] = [], ays: number[] = [];
+    const samples: Sample[] = [];
+    let qX: PredictionPoint[] = [];
+    let qY: PredictionPoint[] = [];
 
-
-
-    function drawMatrix(centerX: number, centerY: number, start: boolean) {
-      
-        const width = canvas.clientWidth * 0.9;
-        const height = canvas.clientHeight * 0.9;
-
-        const startX = (canvas.clientWidth - width) / 2;
-        const startY = (canvas.clientHeight - height) / 2;
-
-        const fontSize = Math.max(
-            12,
-            Math.min(canvas.clientWidth, canvas.clientHeight) * 0.025
-        );
-
-        ctx.font = `${fontSize}px ${fontFamily}`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-
-        const sampleText = "-1.23";
-        const cellW = ctx.measureText(sampleText).width + fontSize * 0.6;
-        const cellH = fontSize * 1.6;
-
-        const cols = Math.floor(width / cellW);
-        const rows = Math.floor(height / cellH);
-        const lenQ = predictionQueueX.length;
-
-        const head_start_int = Math.round(head_start);
-
-        for (let r = 0; r < rows; r++) {
-          for (let c = 0; c < cols; c++) {
-            const x = startX + c * cellW + cellW / 2;
-            const y = startY + r * cellH + cellH / 2;
-            const iter = r * cols + c;
-            let value = "0.00";
-            if (start) {
-                const numvalue = predictionQueueX[ Math.floor(iter/5) % lenQ].normed_params[iter % 5];
-                value = numvalue.toFixed(2);
-            }
-            const dif = iter - head_start_int;
-            if (dif <= 0 && dif > -10){
-                const alpha = (0.9 - Math.abs(dif) / 10) / 1.2;
-                ctx.fillStyle = "rgba(117,250,246," + alpha * global_alpha + ")";
-                ctx.fillText(value, x, y);
-            } else {
-                ctx.fillStyle = "rgba(255,255,255," + global_alpha * 0.25 + ")";
-                ctx.fillText(value, x, y);
-            }
-          }
-        }
-        head_start = (head_start + 0.24) % (rows * cols + 20);
-      
-        drawBrackets(
-          startX - 20,
-          startX + width + 20,
-          startY,
-          startY + height
-        );
-      }
-
-      function drawBrackets(
-        xLeft: number,
-        xRight: number,
-        yTop: number,
-        yBottom: number
-      ) {
-        const thickness = 4;
-      
-        ctx.strokeStyle = "rgba(255,255,255," + global_alpha * 0.8+ ")";
-        ctx.lineWidth = thickness;
-
-        ctx.beginPath();
-        ctx.moveTo(xLeft + 15, yTop);
-        ctx.lineTo(xLeft, yTop);
-        ctx.lineTo(xLeft, yBottom);
-        ctx.lineTo(xLeft + 15, yBottom);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(xRight - 15, yTop);
-        ctx.lineTo(xRight, yTop);
-        ctx.lineTo(xRight, yBottom);
-        ctx.lineTo(xRight - 15, yBottom);
-        ctx.stroke();
-      }
-      
-      
-
+    let W = 0, H = 0, scrollY = 0, alpha = 1, head = 0, raf = 0, last = 0;
+    let font = "", cellW = 0, cellH = 0, cols = 0, rows = 0, gx = 0, gy = 0, gw = 0, gh = 0;
 
     function resize() {
-      canvas.width = window.innerWidth * DPR;
-      canvas.height = window.innerHeight * DPR;
-      windWidth = canvas.width;
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = W * DPR;
+      canvas.height = H * DPR;
       canvas.style.width = "100%";
       canvas.style.height = "100%";
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+      gw = W * 0.9;
+      gh = H * 0.9;
+      gx = (W - gw) / 2;
+      gy = (H - gh) / 2;
+      const fs = Math.max(12, Math.min(W, H) * 0.025);
+      font = `${fs}px monospace`;
+      ctx.font = font;
+      cellW = ctx.measureText("-1.23").width + fs * 0.6;
+      cellH = fs * 1.6;
+      cols = Math.floor(gw / cellW);
+      rows = Math.floor(gh / cellH);
+    }
+
+    function drawMatrix(live: boolean) {
+      ctx.font = font;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const n = rows * cols, lenQ = qX.length, h = Math.round(head);
+      const label = (i: number) => (live ? qX[Math.floor(i / 5) % lenQ].labels[i % 5] : "0.00");
+      const cx = (i: number) => gx + (i % cols) * cellW + cellW / 2;
+      const cy = (i: number) => gy + Math.floor(i / cols) * cellH + cellH / 2;
+
+      ctx.fillStyle = `rgba(255,255,255,${alpha * 0.25})`;
+      for (let i = 0; i < n; i++) {
+        const d = i - h;
+        if (d <= 0 && d > -10) continue;
+        ctx.fillText(label(i), cx(i), cy(i));
       }
+      for (let d = 0; d > -10; d--) {
+        const i = h + d;
+        if (i < 0 || i >= n) continue;
+        ctx.fillStyle = `rgba(117,250,246,${((0.9 + d / 10) / 1.2) * alpha})`;
+        ctx.fillText(label(i), cx(i), cy(i));
+      }
+      head = (head + 0.24) % (n + 20);
 
-    
+      ctx.strokeStyle = `rgba(255,255,255,${alpha * 0.8})`;
+      ctx.lineWidth = 4;
+      const l = gx - 20, r = gx + gw + 20, t = gy, b = gy + gh;
+      ctx.beginPath();
+      ctx.moveTo(l + 15, t); ctx.lineTo(l, t); ctx.lineTo(l, b); ctx.lineTo(l + 15, b);
+      ctx.moveTo(r - 15, t); ctx.lineTo(r, t); ctx.lineTo(r, b); ctx.lineTo(r - 15, b);
+      ctx.stroke();
+    }
 
+    function record(x: number, y: number) {
+      xs.push(x);
+      ys.push(y);
+      const n = xs.length;
+      if (n < 4) {
+        vxs.push(0); vys.push(0); axs.push(0); ays.push(0);
+      } else {
+        vxs.push((xs[n - 1] - xs[n - 2]) / 0.03);
+        vys.push((ys[n - 1] - ys[n - 2]) / 0.03);
+        axs.push((vxs[n - 2] - vxs[n - 3]) / 0.03);
+        ays.push((vys[n - 2] - vys[n - 3]) / 0.03);
+      }
+      if (n > 10) for (const l of [xs, ys, vxs, vys, axs, ays]) l.shift();
+      const k = xs.length - 1;
+      samples.push({
+        x: xs[k], y: ys[k], vx: vxs[k], vy: vys[k], ax: axs[k], ay: ays[k],
+        vxCov: std(vxs), vyCov: std(vys), axCov: std(axs), ayCov: std(ays),
+      });
+    }
 
-    function draw() {
-      let startTime = performance.now();
-      let xCen = canvas.clientWidth / 2;
-      let yCen = canvas.clientHeight / 2;
-
-      global_alpha = Math.max(0.3, 1 - scrollY / canvas.clientHeight);
-
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    function step() {
+      alpha = Math.max(0.3, 1 - scrollY / H);
       ctx.fillStyle = "black";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "white";
-      const mouseX = mouse.current.x;
-      const mouseY = mouse.current.y;
-      update_lists(mouseX, mouseY, x_list, y_list, vx_list, vy_list, ax_list, ay_list);
-      const point = create_point(x_list, y_list, vx_list, vy_list, ax_list, ay_list);
-      pointsQueue.push(point);
-      if (predictionQueueX.length < 100){
-        drawMatrix(xCen, yCen, false);
-        const fontFamily = "monospace";
-        ctx.font = `20px ${fontFamily}`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = "rgba(255,255,255," + global_alpha * 0.8 + ")";
-        let value = "Learning in progress: " + (predictionQueueX.length).toFixed(1) + "%";
-        ctx.fillText(value, xCen, yCen);
+      ctx.fillRect(0, 0, W, H);
+
+      const mx = mouse.x, my = mouse.y;
+      record(mx, my);
+
+      if (qX.length < 100) {
+        drawMatrix(false);
+        ctx.font = "20px monospace";
+        ctx.fillStyle = `rgba(255,255,255,${alpha * 0.8})`;
+        ctx.fillText(`Learning in progress: ${qX.length.toFixed(1)}%`, W / 2, H / 2);
       }
-      if (pointsQueue.length > 50){
-        let pt = pointsQueue[0];
-        pointsQueue.shift();
-        let newPredX = new PredictionPointX(pt.x, pt.vx, pt.ax, pt.vx_cov, pt.ax_cov);
-        let newPredY = new PredictionPointX(pt.y, pt.vy, pt.ay, pt.vy_cov, pt.ay_cov);
-        newPredX.set_result(pt.x - mouseX);
-        newPredY.set_result(pt.y - mouseY);
-        predictionQueueX.push(newPredX);
-        predictionQueueY.push(newPredY);
-        if (predictionQueueX.length > 100){
-            const best_matchX = newPredX.return_best_match(predictionQueueX);
-            const best_matchY = newPredY.return_best_match(predictionQueueY);
-            const newX = pt.x - best_matchX.result;
-            const newY = pt.y - best_matchY.result;
-            const differenceX = Math.abs(mouseX - newX);
-            const differenceY = Math.abs(mouseY - newY);
-            const xWeight = best_matchX.update_weight(differenceX);
-            const yWeight = best_matchY.update_weight(differenceY);
+      if (samples.length <= 50) return;
 
-            if (xWeight < 0.2){
-                predictionQueueX.splice(newPredX.most_recent_proj_index, 1);
-            } else {
-                predictionQueueX.shift();
-            }
-            if (yWeight < 0.2){
-                predictionQueueY.splice(newPredY.most_recent_proj_index, 1);
-            } else {
-                predictionQueueY.shift();
-            }
-            const confidence =1 - (newPredX.most_recent_proj + newPredY.most_recent_proj)/3 ;
+      const s = samples.shift()!;
+      const px = new PredictionPoint(s.x, s.vx, s.ax, s.vxCov, s.axCov);
+      const py = new PredictionPoint(s.y, s.vy, s.ay, s.vyCov, s.ayCov);
+      px.setResult(s.x - mx);
+      py.setResult(s.y - my);
+      qX.push(px);
+      qY.push(py);
 
-            drawMatrix(newX, newY, true);
-            
-            
-            ctx.beginPath();
-            ctx.arc(newX, newY, 20, 0, Math.PI * 2);
-            ctx.fillStyle = "rgba(117,250,246," + global_alpha * 0.9 + ")";
-            ctx.fill();
-        }
-        const lenPoints = pointsQueue.length;
-        for (let j =0; j < 10; j++){
-            const pt = pointsQueue[lenPoints - 1 - j];
-            ctx.beginPath();
-            ctx.arc(pt.x, pt.y, 20, 0, Math.PI * 2);
-            const alpha = 1 - j / 10;
-            ctx.fillStyle = "rgba(255,255,255," + global_alpha * alpha + ")";
-            ctx.fill();
-        }
+      if (qX.length > 100) {
+        const bx = px.bestMatch(qX), by = py.bestMatch(qY);
+        const nx = s.x - bx.result, ny = s.y - by.result;
+        if (bx.updateWeight(Math.abs(mx - nx)) < 0.2) qX.splice(px.lastProjIndex, 1); else qX.shift();
+        if (by.updateWeight(Math.abs(my - ny)) < 0.2) qY.splice(py.lastProjIndex, 1); else qY.shift();
 
+        drawMatrix(true);
+        ctx.beginPath();
+        ctx.arc(nx, ny, 20, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(117,250,246,${alpha * 0.9})`;
+        ctx.fill();
       }
 
-         
-          
-      const dt = performance.now() - startTime;
-
- 
+      for (let j = 0; j < 10; j++) {
+        const p = samples[samples.length - 1 - j];
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 20, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${alpha * (1 - j / 10)})`;
+        ctx.fill();
       }
+    }
 
-    function drawLoop() {
-        if (!running){
-            return;
-        }
-        const start = performance.now();
-        draw();
-        const elapsed = performance.now() - start;
-        const delay = Math.max(0, 30 - elapsed);
-        setTimeout(drawLoop, delay);
-        }
+    function loop(time: number) {
+      raf = requestAnimationFrame(loop);
+      if (time - last < 29) return;
+      last = time;
+      step();
+    }
 
-
-
-    window.addEventListener("resize", resize);
-    window.addEventListener("mousemove", (e) => {
-      mouse.current.x = e.clientX;
-      mouse.current.y = e.clientY;
-    });
-    window.addEventListener("scroll", () => {
-        scrollY = window.scrollY;
-    });
-
-
+    const onMove = (e: MouseEvent) => { mouse.x = e.clientX; mouse.y = e.clientY; };
+    const onScroll = () => { scrollY = window.scrollY; };
 
     resize();
-
-    requestAnimationFrame(drawLoop);
+    window.addEventListener("resize", resize);
+    window.addEventListener("mousemove", onMove, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    raf = requestAnimationFrame(loop);
 
     return () => {
+      cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
-      window.removeEventListener("mousemove", (e) => {
-        mouse.current.x = e.clientX;
-        mouse.current.y = e.clientY;
-      });
-      window.removeEventListener("scroll", () => {
-        scrollY = window.scrollY;
-    });
-      running = false;
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("scroll", onScroll);
     };
   }, []);
 

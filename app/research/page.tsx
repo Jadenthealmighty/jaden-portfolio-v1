@@ -28,9 +28,9 @@ export default function ResearchPage() {
         Research
         </h1>
         <p className="mb-10">
-        These days most of my time goes into two research projects: laser cooling and trapping
-        ytterbium atoms for an optical atomic clock, and building a quantum magnetometer out of
-        diamond on a single circuit board. Here's what I've been up to.
+        These days most of my time goes into two research projects, trapping ytterbium atoms for an optical
+        atomic clock and building a diamond quantum magnetometer on a single circuit board. Here's what I've
+        been up to.
         </p>
 
         <div className="projects-nav">
@@ -59,16 +59,15 @@ export default function ResearchPage() {
             Braverman Group, University of Toronto
         </p>
         <p className="mb-4">
-        In the Braverman group at UofT, we're building an optical atomic clock out of ytterbium-174.
-        But first you have to catch the atoms. That's the job of a magneto-optical trap (MOT): six 399 nm
-        laser beams plus a magnetic field gradient that slow down hot atoms from an oven and hold them in a
-        tiny cloud colder than a millikelvin.
+        My biggest project right now is in the Braverman group at UofT, where we're building an optical
+        atomic clock out of ytterbium-174. This requires cooling atoms to near absolute zero and trapping them. That's what a magneto-optical trap (MOT) does. Six 399 nm laser beams and a magnetic
+        field slow down hot atoms from an oven and hold them in a tiny cloud colder than a millikelvin.
         </p>
         <div className="figure-pair">
-          <div className="project-gradient-border" style={{ flex: 1.021 }}>
+          <div className="project-gradient-border" style={{ flex: 1 }}>
             <img
               className="img_center"
-              src="/images/yb_mot.webp" width={1000} height={979} loading="lazy" decoding="async"
+              src="/images/yb_mot.webp" width={1000} height={1000} loading="lazy" decoding="async"
               alt="Glowing cloud of trapped ytterbium-174 atoms seen through a vacuum chamber viewport"
             />
           </div>
@@ -81,15 +80,16 @@ export default function ResearchPage() {
           </div>
         </div>
         <p className="mb-4">
-        On the left is our MOT, a cloud of roughly 10<sup>8</sup> atoms glowing in the middle of the
-        vacuum chamber. On the right is some of the 399 nm optics feeding it. Check out the beam splitter
-        cube glowing green: the 399 nm light is energetic enough to make the cube itself fluoresce.
+        On the left is our MOT, the little violet dot in the middle of the vacuum chamber. That dot is
+        roughly 10<sup>8</sup> ytterbium atoms! On the right are some of the optics that create the MOT beams. Notice
+        the beam splitter cube glowing green, the 399 nm light is energetic enough to make the glass itself
+        fluoresce.
         </p>
         <p className="mb-10">
-        I've worked on a lot of this: characterizing and frequency-locking the 399 nm laser, designing the
-        cooling beam optics, and building the MOT coils. I also wrote an end-to-end simulation of the
-        experiment, from the oven to the trap, that matches our measured atom beam to within a few percent,
-        so we can test thousands of trap designs on a computer instead of on the optical table.
+        I've worked on a lot of the pieces here, from locking the 399 nm laser to designing the cooling
+        optics and MOT coils. I also wrote a simulation of the whole experiment, from the oven into the trap,
+        that matches our real atom beam to within a few percent. That lets us test thousands of trap designs
+        on a computer instead of on the optical table.
         </p>
         </div>
 
@@ -104,15 +104,16 @@ export default function ResearchPage() {
             Braverman Group, University of Toronto
         </p>
         <p className="mb-4">
-        The group's next big step, and what I'm most excited about, is an opto-optical trap (OOT). A MOT's
-        magnetic field shifts the atoms' energy levels based on position, which is what lets the lasers push
-        them back to the centre. An OOT ditches the coils and does this with light: 1077 nm "shift beams"
-        move the levels through the AC Stark shift, which to the atoms looks just like a magnetic field.
+        The group's next big step (and the part I'm most excited about) is an opto-optical trap, or OOT.
+        In a MOT, the magnetic field shifts the atoms' energy levels depending on where they are, which is
+        what lets the lasers push them back to the centre. An OOT does the same thing with light instead.
+        1077 nm "shift beams" move the energy levels through the AC Stark shift, which to the atoms looks
+        just like a magnetic field.
         </p>
         <p className="mb-4">
-        Why bother? Coils take a while to switch off, and a clock can't measure until the field is gone;
-        light switches off in a fraction of a microsecond. It also scales: an array of MOTs needs a tangle
-        of coils, but an array of OOTs just needs more light. There's more in our
+        Why OOT? Magnetic coils take a while to turn off, and a clock can't measure until the field is gone,
+        but light switches off in a fraction of a microsecond. It also scales way better, since an array of
+        OOTs just needs more light instead of a mess of coils. You can read more in our
         group's <a className="text-[#75FAF6]" target="_blank" rel="noopener noreferrer" href="https://meetings-archive.aps.org/damop/2026/b08/10/">DAMOP 2026 abstract</a>.
         </p>
         <div className="project-image-container wide">
@@ -125,14 +126,15 @@ export default function ResearchPage() {
           </div>
         </div>
         <p className="mb-10">
-        Here's the simulated effective "magnetic field" from our shift beams, made entirely of light.
-        Simulations like this let us search through trap designs before aligning a single optic.
+        This is the simulated effective magnetic field from our shift beams, made entirely out of light.
+        Simulations like this let us search through trap designs before we align a single optic.
         </p>
         <p className="mb-4">
-        To build an OOT, you need to know exactly where the transition you're shifting off sits: ytterbium's 6s6p <sup>1</sup>P<sub>1</sub> → 6s7s <sup>1</sup>S<sub>0</sub> line near 1077 nm,
-        and as far as we can tell, nobody had precisely measured it. So we used the MOT itself as the
-        sensor: a 1077 nm probe nudges the trap's centre through the AC Stark shift, pushing the cloud one
-        way below resonance and the other way above it.
+        To build an OOT, you need to know exactly where the transition you're shifting off of is. For us
+        that's ytterbium's 6s6p <sup>1</sup>P<sub>1</sub> → 6s7s <sup>1</sup>S<sub>0</sub> line near
+        1077 nm, and as far as we can tell nobody had precisely measured it. So we measured it ourselves
+        using the MOT as the sensor. A 1077 nm probe beam changes the the effective magnetic field and pushes the cloud one way below resonance and the
+        other way above it.
         </p>
         <div className="project-image-container">
           <div className="project-gradient-border">
@@ -146,13 +148,14 @@ export default function ResearchPage() {
           </div>
         </div>
         <p className="mb-4">
-        Here's the MOT on our camera (colorized) during a scan. Watch the cloud slide and stretch as the
-        probe nears resonance.
+        This is the MOT on our camera (colorized) as the probe scans across the transition. The whole frame
+        is only about 2 mm across, so you're watching a cloud of atoms get pushed a fraction of a millimetre
+        by nothing but light.
         </p>
         <p className="mb-4">
-        This measurement is the part I built: I set up the probe beam and its frequency scan, and locked
-        the laser to a Fabry–Pérot cavity for the sub-MHz frequency stability needed to pin down the line
-        centre.
+        This measurement is the part I built. I set up the probe beam and its frequency scan, and locked the
+        laser to a Fabry–Pérot cavity to get the sub-MHz frequency stability we needed to pin down the
+        centre of the line.
         </p>
         <div className="project-image-container">
           <div className="project-gradient-border">
@@ -164,12 +167,12 @@ export default function ResearchPage() {
           </div>
         </div>
         <p className="mb-10">
-        And the result: how far the MOT centre moves versus probe frequency. The fit (blue) splits into the
-        light shift (green) and a push from atoms absorbing the probe (orange); the lower panels are residuals
-        and a slow cloud drift we subtract out. The dotted line
-        marks the transition at <span className="text-[#75FAF6]">278,281,195 MHz</span>, to the best of our
-        knowledge the first precise measurement of this line. I'll be presenting it at SPIE Photonics
-        West this February.
+        Here's how far the MOT's centre moves as we scan the probe frequency. The fit (blue) is the light
+        shift (green) plus a smaller on resonance pattern from MOT fluorescence suppression, and the bottom panels are
+        residuals and a slow drift we subtract out. The dotted
+        line marks the transition at <span className="text-[#75FAF6]">278,281,195 MHz</span>, which to the
+        best of our knowledge is the first precise measurement of this line. I'll be presenting it at SPIE
+        Photonics West this February!
         </p>
         </div>
 

@@ -239,12 +239,12 @@ export default function ResearchPage() {
         </ul>
         <h3 className="mb-4 text-xl font-bold">Past</h3>
         <ul className="mb-10 space-y-5">
-/*        
-  <li>
-            <p className="font-semibold">Spatially Resolved Simulation of an Ytterbium-174 Magneto-Optical Trap</p>
-            <p className="text-neutral-400">TUCAN (Toronto Ultra-Cold Atom Network)</p>
-          </li>
-*/  
+{/*        
+*  <li>
+*            <p className="font-semibold">Spatially Resolved Simulation of an Ytterbium-174 Magneto-Optical Trap</p>
+*            <p className="text-neutral-400">TUCAN (Toronto Ultra-Cold Atom Network)</p>
+*          </li>
+*/}  
         <li>
             <p className="font-semibold">Spatially Resolved Simulation of an Ytterbium-174 Magneto-Optical Trap</p>
             <p className="text-neutral-400">ROP Research Poster Fair · University of Toronto</p>
